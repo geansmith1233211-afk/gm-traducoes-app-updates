@@ -1,0 +1,8 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltando para o aplicativo</title><style>body{font-family:system-ui,sans-serif;background:#04101f;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}button{background:#0b7bff;color:#fff;border:0;border-radius:14px;padding:15px 22px;font-size:17px;font-weight:700}</style></head>
+<body><main><h1>Login feito</h1><p>Voltando para o aplicativo GM Traduções…</p><button id="back">Abrir o aplicativo</button></main>
+<script>
+var target='gmtraducoes://auth'+location.hash;
+document.getElementById('back').onclick=function(){location.href=target;};
+setTimeout(function(){location.href=target;},400);
+</script></body></html>
