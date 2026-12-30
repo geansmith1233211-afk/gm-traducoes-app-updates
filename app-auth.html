@@ -1,34 +1,45 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar com o Google — GM Traduções</title>
-<style>body{font-family:system-ui,sans-serif;background:#04101f;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}main{max-width:420px}button{background:#0b7bff;color:#fff;border:0;border-radius:14px;padding:15px 22px;font-size:17px;font-weight:700}p{color:#b9cee4;line-height:1.5}</style></head>
-<body><main><h1>GM Traduções</h1><p id="msg">Abrindo o login com o Google…</p><button id="go" hidden>Continuar com o Google</button></main>
+<style>body{font-family:system-ui,sans-serif;background:#04101f;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}main{max-width:420px}button{background:#fff;color:#111;border:0;border-radius:14px;padding:16px 24px;font-size:17px;font-weight:700;width:100%}p{color:#b9cee4;line-height:1.5}</style></head>
+<body><main><h1>GM Traduções</h1><p id="msg">Toca no botão pra entrar com tua conta Google.</p><button id="go">Continuar com o Google</button></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="pedidos-config.js"></script>
 <script>
 firebase.initializeApp(window.GM_PEDIDOS_CONFIG);
-var auth=firebase.auth(), msg=document.getElementById('msg'), go=document.getElementById('go');
+var auth=firebase.auth(), msg=document.getElementById('msg'), go=document.getElementById('go'), busy=false, sent=false;
 function send(user){
+  if(sent||!user)return; sent=true;
   user.getIdToken().then(function(token){
     var q=new URLSearchParams({uid:user.uid,email:user.email||'',name:user.displayName||'',idToken:token,refreshToken:user.refreshToken||''});
-    msg.textContent='Login feito. Voltando para o aplicativo…';
+    msg.textContent='Login feito. Voltando para o aplicativo…'; go.hidden=true;
     location.replace('app-return.html#'+q.toString());
-  });
-}
-function start(){
-  msg.textContent='Abrindo o login com o Google…'; go.hidden=true;
-  auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()).catch(showErr);
+  }).catch(function(){sent=false;showErr(null);});
 }
 function showErr(e){
-  msg.textContent=(e&&e.code==='auth/unauthorized-domain')
-    ? 'Este domínio ainda precisa ser autorizado no Firebase pelo Gean.'
-    : 'Não consegui abrir o login do Google. Tenta de novo.';
-  go.hidden=false;
+  busy=false; go.hidden=false;
+  if(e&&e.code==='auth/unauthorized-domain')
+    msg.textContent='Este domínio ainda precisa ser autorizado no Firebase pelo Gean.';
+  else if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/cancelled-popup-request'||e.code==='auth/popup-closed-by-user'))
+    msg.textContent='A janela do Google foi fechada ou bloqueada. Toca no botão pra tentar de novo.';
+  else
+    msg.textContent='Não consegui entrar com o Google. Toca no botão pra tentar de novo.';
+}
+function start(){
+  if(busy||sent)return; busy=true;
+  msg.textContent='Abrindo o login com o Google…';
+  // Popup em vez de redirect: o redirect perde o retorno em domínio de
+  // terceiro (armazenamento particionado) e voltava pedindo pra conectar
+  // em loop. O popup devolve o usuário direto pra esta página.
+  auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
+    .then(function(result){busy=false;send(result.user);})
+    .catch(showErr);
 }
 go.onclick=start;
+// Se já estiver logado nesta página, volta direto pro app, sem pedir de novo.
+auth.onAuthStateChanged(function(user){if(user)send(user);});
+// Resultado de redirect antigo (se houver), sem nunca reiniciar o login sozinho.
 auth.getRedirectResult().then(function(result){
-  if(result&&result.user){send(result.user);return;}
-  if(new URLSearchParams(location.search).get('start')==='1') start();
-  else {msg.textContent='Entra com tua conta Google para usar o aplicativo GM Traduções.';go.hidden=false;}
-}).catch(showErr);
+  if(result&&result.user)send(result.user);
+}).catch(function(){});
 </script></body></html>
